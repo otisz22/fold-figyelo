@@ -311,17 +311,21 @@ async function loadWayback(seq){
   const items=uniq.map(u=>all.find(r=>r.rel===u)).filter(Boolean).map(r=>({...r}));
   txt.textContent='Felvételi dátumok lekérdezése…';S.wbItems=items;renderWB();
   await pool(items,10,async it=>{
-   const j=await getJSON(`${it.meta}/identify?geometry=${S.lon},${S.lat}&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=0&mapExtent=${S.lon-.01},${S.lat-.01},${S.lon+.01},${S.lat+.01}&imageDisplay=400,400,96&returnGeometry=false&f=json`);
-   const rs=(j.results||[]).map(r=>r.attributes).filter(a=>a&&a.SRC_DATE&&a.SRC_DATE!=='Null').sort((a,b)=>(+a.SRC_RES||99)-(+b.SRC_RES||99));
-   const a=rs[0];if(a){const d=String(a.SRC_DATE);it.capT=Date.UTC(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6,8));it.cap=fmtD(it.capT);it.res=a.SRC_RES;it.who=[a.NICE_DESC,a.SRC_DESC].filter(v=>v&&v!=='Null').join(' · ')}
    const zz=await pool([20,19,18],3,async z=>{const [tx,ty]=tileXY(S.lat,S.lon,z);const t=await getJSON(`${WBT}/${it.rel}/${z}/${ty}/${tx}`);return t.data&&t.data[0]===1});
    it.maxz=[20,19,18][zz.findIndex(Boolean)]||17;
+   for(const L of [Math.min(8,Math.max(3,23-it.maxz)),Math.min(9,Math.max(4,24-it.maxz))]){
+    const q=await getJSON(`${it.meta}/${L}/query?geometry=${S.lon},${S.lat}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=SRC_DATE,SRC_RES,SRC_DESC,NICE_DESC&returnGeometry=false&f=json`,{signal:AbortSignal.timeout?AbortSignal.timeout(15000):undefined}).catch(()=>null);
+    const a=q&&q.features&&q.features[0]&&q.features[0].attributes;
+    if(a&&a.SRC_DATE&&a.SRC_DATE!=='Null'){const d=String(a.SRC_DATE);it.capT=Date.UTC(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6,8));it.cap=fmtD(it.capT);it.res=a.SRC_RES;it.who=[a.NICE_DESC,a.SRC_DESC].filter(v=>v&&v!=='Null').join(' · ');break}
+    if(!q)break;
+   }
    if(seq===S.seq)renderWB();
   });
   if(seq!==S.seq)return;
   items.sort((a,b)=>(b.capT||0)-(a.capT||0)||b.rdate.localeCompare(a.rdate));
   const merged=[];for(const it of items){const o=it.capT&&merged.find(m=>m.capT===it.capT);if(o){o.n=(o.n||1)+1;if((it.maxz||0)>(o.maxz||0))Object.assign(o,{rel:it.rel,url:it.url,maxz:it.maxz})}else merged.push(it)}
   txt.textContent=`${merged.length} különböző nagy felbontású felvétel készült erről a helyről. Kattints egyre a megtekintéshez.`;
+  if(!items.some(i=>i.capT))txt.textContent+=' A pontos felvételi napokat az Esri szervere most nem adja meg, ezért a kiadás dátuma látszik. Később újrapróbálhatod.';
   const latest=merged[0];if(latest&&latest.cap){S.esriMeta='felvétel: '+latest.cap+(latest.who?' ('+latest.who+')':'');renderSrcs()}
   S.wbItems=merged;bar.hidden=true;renderWB();
  }catch(e){if(seq===S.seq){txt.textContent='A régi felvételek listája nem tölthető be: '+e.message;bar.hidden=true}}
