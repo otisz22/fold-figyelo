@@ -75,7 +75,7 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
 #loc{margin-left:auto}
 .row.top{margin:6px 0 0;align-items:flex-start}.row.top #place{flex:1;margin:0}
 @media(max-width:760px){
- #panel{top:auto;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));width:auto;height:min(56vh,560px);transition:height .25s ease}
+ #panel{top:auto;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));width:auto;height:min(48vh,520px);transition:height .25s ease}
  #panel.min{height:auto}
  #panel.min nav,#panel.min .tab{display:none!important}
  #grip{display:block;width:100%;background:none;border:0;padding:8px 0 0;cursor:pointer}
@@ -419,14 +419,18 @@ $('#plist').onclick=e=>{const el=e.target.closest('.item');if(!el)return;const p
  const pts=[];let cp=null;for(let t=p.t-6*60e3;t<=p.t+6*60e3;t+=10e3){const l=look(p.rec,{latitude:S.lat*RAD,longitude:S.lon*RAD,height:.15},t);if(!l)continue;const c=[l.geo.longitude/RAD,l.geo.latitude/RAD];pts.push(c);if(Math.abs(t-p.t)<8e3)cp=c}
  map.getSource('track').setData({type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'LineString',coordinates:pts}},...(cp?[{type:'Feature',geometry:{type:'Point',coordinates:cp}}]:[])]});
  const b=new maplibregl.LngLatBounds();pts.forEach(c=>b.extend(c));b.extend([S.lon,S.lat]);
- map.fitBounds(b,{padding:{top:60,bottom:60,left:window.innerWidth>760?420:40,right:60},pitch:0,bearing:0,duration:1600});
+ map.fitBounds(b,{padding:40,pitch:0,bearing:0,duration:1600});
  if(S.s2items&&p.lab==='foto'){const s=S.s2items.find(s=>Math.abs(s.t-p.t)<15*60e3);if(s){S.s2=s;renderS2();renderSrcs()}}
 };
 function clearTrack(){if(map.getSource('track'))map.getSource('track').setData({type:'FeatureCollection',features:[]})}
 
 // ---------- telefon: hosszú nyomás, saját hely, panel ----------
 const touch=matchMedia('(pointer:coarse)').matches;
-if(touch)$('#place').textContent='Írj be egy címet, vagy tartsd az ujjad a térképen egy pontra.';
+if(touch){$('#place').textContent='Írj be egy címet, vagy tartsd az ujjad a térképen egy pontra.';$('#hud').textContent='Két ujjal nagyíts és forgass, két ujjal felfelé húzva dönts.'}
+function pad(){const p=$('#panel'),r=p.getBoundingClientRect();
+ if(innerWidth<=760)map.setPadding({top:56,bottom:Math.max(0,innerHeight-r.top)+8,left:0,right:0});
+ else map.setPadding({left:r.right+8,top:0,right:0,bottom:0})}
+pad();addEventListener('resize',pad);$('#panel').addEventListener('transitionend',pad);
 let lpT=null;
 map.on('touchstart',e=>{clearTimeout(lpT);if(e.originalEvent.touches.length!==1)return;const ll=e.lngLat;lpT=setTimeout(()=>{if(navigator.vibrate)navigator.vibrate(30);pickPoint(ll.lat,ll.lng)},650)});
 for(const ev of['touchend','touchmove','touchcancel','dragstart','zoomstart','rotatestart','pitchstart'])map.on(ev,()=>clearTimeout(lpT));
@@ -438,12 +442,12 @@ $('#loc').onclick=()=>{
  navigator.geolocation.getCurrentPosition(p=>{setLoc(p.coords.latitude,p.coords.longitude,'Saját helyem');pickName(p.coords.latitude,p.coords.longitude)},
   err=>{$('#place').textContent=err.code===1?'A helyhozzáférés nincs engedélyezve. A telefon beállításaiban engedélyezheted.':'A helyet most nem sikerült meghatározni.'},{enableHighAccuracy:true,timeout:15000,maximumAge:60000})};
 async function pickName(lat,lng){try{const j=await getJSON(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=hu&zoom=18&lat=${lat}&lon=${lng}`);if(j.display_name){S.name=j.display_name;showPlace()}}catch(e){}}
-$('#grip').onclick=()=>$('#panel').classList.toggle('min');
-map.on('dragstart',()=>{if(innerWidth<=760&&S.lat!=null)$('#panel').classList.add('min')});
+$('#grip').onclick=()=>{$('#panel').classList.toggle('min');pad()};
+map.on('dragstart',()=>{if(innerWidth<=760&&S.lat!=null&&!$('#panel').classList.contains('min')){$('#panel').classList.add('min');pad()}});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 // ---------- fülek, indulás ----------
-document.querySelector('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;$('#panel').classList.remove('min');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===e.target));document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t))};
+document.querySelector('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;$('#panel').classList.remove('min');pad();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===e.target));document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t))};
 map.on('load',()=>{
  ready=true;applySrc();
  const p=new URLSearchParams(location.search),q=p.get('q'),n=p.get('n');

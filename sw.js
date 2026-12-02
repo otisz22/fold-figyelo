@@ -1,5 +1,5 @@
 // Föld-figyelő – csak a program saját fájljait és könyvtárait tárolja; térképcsempéket nem.
-const V='ff-v1';
+const V='ff-v2';
 const SHELL=['./','index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png',
  'https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js','https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css',
  'https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js'];
